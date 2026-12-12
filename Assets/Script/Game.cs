@@ -3,31 +3,35 @@ using System.Collections.Generic;
 
 public class Game : MonoBehaviour
 {
-    // PC adaptation
+    // ===== COMPUTER =====
     [SerializeField] private GameObject carPrefab;
     [SerializeField] private float[] lanes;
     [SerializeField] private float speed = 2f;
     [SerializeField] private float spawnEvery = 1f; // Temps à attendre entre chaque apparition de voiture
     [SerializeField] private float carSpeed = 8f;
+    [SerializeField] private int score;
+    [SerializeField] private int highscore;
     private int lastLaneIndex = -1; // Garde en mémoire l'index en cours du tableau lanes[] (-1 dans Start() -> aucune voie n'est utilisé au lancement)
     private float nextSpawnTime; // Stock le temps à attendre avant la prochaine apparition de voiture
-    private List<GameObject> cars = new List<GameObject>();
+    private float lastPosition;
     private float timer;
+    private List<GameObject> cars = new List<GameObject>();
     private Vector3 start;
 
-    // Mobile adaptation
+    // ===== MOBILE =====
     private Vector2 touchStartPos;
     private float minSwipeDistance = 50f; // Distance minimale en pixels pour valider un swipe
 
     void Start()
     {
         start = transform.position;
+        lastPosition = start.z;
         nextSpawnTime = spawnEvery;
+        score = 0;
     }
 
     void Update()
     {
-
         // ===== Déplacement au clavier =====
         if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Z))
         {
@@ -47,7 +51,7 @@ public class Game : MonoBehaviour
             transform.position += new Vector3(speed, 0f, 0f);
         }
 
-        // ===== Déplacement mobile / smartphone =====
+        // ===== Déplacement smartphone =====
         if (Input.touchCount > 0)
         {
             Touch touch = Input.GetTouch(0);
@@ -74,11 +78,11 @@ public class Game : MonoBehaviour
                 }
             }
         }
-        // Compatibilité écran mobile étroit et écran d'ordinateur large (responsive)
+
+        // ===== RESPONSIVE SCREEN FOR MOBILE =====
         Vector3 currentPosition = transform.position;
         float minX = -4f;
         float maxX = 4f;
-
         Camera cam = Camera.main;
         if (cam != null)
         {
@@ -90,26 +94,35 @@ public class Game : MonoBehaviour
             maxX = Mathf.Min(maxX, rightVisibleX);
         }
         currentPosition.x = Mathf.Clamp(currentPosition.x, minX, maxX);
-        currentPosition.z = Mathf.Clamp(currentPosition.z, 0f, 8f);
         transform.position = currentPosition;
-        // =========
 
+        // ===== CONDITION DE SCORE =====
+        if(transform.position.z > lastPosition)
+        {
+            UpScore();
+            lastPosition = transform.position.z;
+        }
+        else score = score;
+
+        // ===== CONDITION DE VICTOIRE =====
         if (transform.position.z >= 10f) // Si le joueur atteint la voie 10 (la fin)
         {
             transform.position = start; // Réapparition au point de départ
             Debug.Log("You Made It!");
         }
 
+        // ===== CREATION DU TIMER =====
         timer += Time.deltaTime;
 
+        // =====
         if (timer >= nextSpawnTime) // Si le chronomètre atteint la valeur de nextSpawnTime (1 au départ (voir fonction Start() ))
         {
-            timer = 0f; // Le chrono est remis à zéro
+            timer = 0f; // Remis à zéro du chrono
             nextSpawnTime = Random.Range(spawnEvery * 0.6f, spawnEvery * 1.5f); // Redéfinition du prochain délais à attendre pour l'apparition d'une voiture
             SpawnCar();
         }
         // ==============
-        // Attribution de la direction et de la vitesse + comparaison de la distance entre joueur et voiture pour détecter une collision + destruction du véhicule si il sort du champ (9f)
+        // Donne : direction et vitesse aux voitures + comparaison : distance (joueur <--> voiture) pour détecter collision. Condition de distance pour destruction VH
         for (int i = cars.Count - 1; i >= 0; i--)
         {
             Transform car = cars[i].transform;
@@ -119,31 +132,40 @@ public class Game : MonoBehaviour
             {
                 Debug.Log("Hit!");
                 transform.position = start;
+                score = 0;
+                Debug.Log("Score : " + 0);
             }
 
-            if (car.position.x > 9f)
+            if (car.position.x > 15f)
             {
                 Destroy(cars[i]);
                 cars.RemoveAt(i);
             }
         }
-        // ==============
     }
-
+    // ===== FONCTION APPARITION DES VOITURES =====
     void SpawnCar()
     {
         if (lanes == null || lanes.Length == 0 || carPrefab == null) return;
 
+        // ===== EVITE L'APPARITION DE VOITURE SUR LA MEME LIGNE =====
         int index = Random.Range(0, lanes.Length);
-
-        if (lanes.Length > 1 && index == lastLaneIndex) // Si il y a au moins 2 voies ET que la voie tirée au sort est la même que la précédente.
-        {
-            index = (index + 1) % lanes.Length; // Décale index d'une case (+ 1), et l'opérateur modulo % lanes.Length fait revenir à 0 si on dépasse la fin du tableau (par exemple (2 + 1) % 3 = 0)
+        if (lanes.Length > 1 && index == lastLaneIndex)
+        {   // Décale l'index d'apparition des voitures sur l'axe x d'une case (+ 1) si il y a au moins 2 voies ET si la voie est la même que la précédente
+            index = (index + 1) % lanes.Length;  // L'opérateur modulo (% lanes.Length) fait revenir à 0 si on dépasse la fin du tableau (par exemple (2 + 1) % 3 = 0)
         }
         lastLaneIndex = index;
 
         Vector3 spawnPosition = new Vector3(Random.Range(-15f, -20f), 0.5f, lanes[index]);
         GameObject car = Instantiate(carPrefab, spawnPosition, Quaternion.identity);
         cars.Add(car);
+    }
+    // ===== FONCTION AUGMENTATION DU SCORE =====
+    void UpScore()
+    {
+        score += 2;
+        if(score > highscore) highscore = score;
+        else highscore = highscore;
+        Debug.Log("Score : " + score + " Highscore : " + highscore);
     }
 }
