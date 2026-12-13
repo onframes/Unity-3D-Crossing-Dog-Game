@@ -5,8 +5,6 @@ using TMPro;
 public class Game : MonoBehaviour
 {
     // ===== COMPUTER =====
-    //private const string HighscoreKey = "Highscore";
-
     [SerializeField] private GameObject carPrefab;
     [SerializeField] private float[] lanes;
     [SerializeField] private float speed = 2f;
@@ -16,10 +14,14 @@ public class Game : MonoBehaviour
     [SerializeField] private int highscore;
     [SerializeField] private TMP_Text scoreUI;
     [SerializeField] private TMP_Text highscoreUI;
+    [SerializeField] private TMP_Text gameoverUI;
+    [SerializeField] private TMP_Text pressUI;
     private int lastLaneIndex = -1; // Garde en mémoire l'index en cours du tableau lanes[] (-1 dans Start() -> aucune voie n'est utilisé au lancement)
     private float nextSpawnTime; // Stock le temps à attendre avant la prochaine apparition de voiture
     private float lastPosition;
     private float timer;
+    private bool isDead;
+    private bool isPaused;
     private List<GameObject> cars = new List<GameObject>();
     private Vector3 start;
 
@@ -32,57 +34,73 @@ public class Game : MonoBehaviour
         start = transform.position; // Position de départ du joueur (x = 0, y = 0, z = 0)
         lastPosition = start.z;     // Précédente position du joueur (z = 0)
         nextSpawnTime = spawnEvery;
-
+        isPaused = false;
+        isDead = false;
         score = 0;            // Le score est égal à la position de départ du joueur : 0
         highscore = PlayerPrefs.GetInt("Highscore", 0); // Sauvegarde du score au départ du jeu
+        gameoverUI.text = "";
         UpScoreUI(score);
         UpHighscoreUI(highscore);
     }
 
     void Update()
-    {
-        // ===== Déplacement au clavier =====
-        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Z))
+    { // Si le jeu est en pause ou que le joueur est mort, aucun mouvement autorisé mais si un appui sur espace est détecté, le jeu recommence
+        if (isDead || isPaused)
         {
-            transform.position += new Vector3(0f, 0f, speed);
-        }
-        else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S))
-        {
-            transform.position -= new Vector3(0f, 0f, speed);
-        }
-
-        if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.Q))
-        {
-            transform.position -= new Vector3(speed, 0f, 0f);
-        }
-        else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D))
-        {
-            transform.position += new Vector3(speed, 0f, 0f);
-        }
-
-        // ===== Déplacement smartphone =====
-        if (Input.touchCount > 0)
-        {
-            Touch touch = Input.GetTouch(0);
-
-            if (touch.phase == TouchPhase.Began)
+            if (Input.GetKeyDown(KeyCode.Space))
             {
-                touchStartPos = touch.position;
+                gameoverUI.text = "";
+                ResetScore();
+                Time.timeScale = 1;
+                isDead = false;
             }
-            else if (touch.phase == TouchPhase.Ended)
+            else return;
+        }
+        else
+        {
+            // ===== Déplacement au clavier =====
+            if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Z))
             {
-                Vector2 delta = touch.position - touchStartPos;
-                if (delta.magnitude >= minSwipeDistance)
+                transform.position += new Vector3(0f, 0f, speed);
+            }
+            else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S))
+            {
+                transform.position -= new Vector3(0f, 0f, speed);
+            }
+
+            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.Q))
+            {
+                transform.position -= new Vector3(speed, 0f, 0f);
+            }
+            else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D))
+            {
+                transform.position += new Vector3(speed, 0f, 0f);
+            }
+
+            // ===== Déplacement smartphone =====
+            if (Input.touchCount > 0)
+            {
+                Touch touch = Input.GetTouch(0);
+
+                if (touch.phase == TouchPhase.Began)
                 {
-                    if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
+                    touchStartPos = touch.position;
+                }
+                else if (touch.phase == TouchPhase.Ended)
+                {
+                    Vector2 delta = touch.position - touchStartPos;
+                    if (delta.magnitude >= minSwipeDistance)
                     {
-                        if (delta.x > 0) transform.position += new Vector3(speed, 0f, 0f);
-                        else transform.position -= new Vector3(speed, 0f, 0f);
-                    }
-                    else
-                    {
-                        if (delta.y > 0) transform.position += new Vector3(0f, 0f, speed);
-                        else transform.position -= new Vector3(0f, 0f, speed);
+                        if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
+                        {
+                            if (delta.x > 0) transform.position += new Vector3(speed, 0f, 0f);
+                            else transform.position -= new Vector3(speed, 0f, 0f);
+                        }
+                        else
+                        {
+                            if (delta.y > 0) transform.position += new Vector3(0f, 0f, speed);
+                            else transform.position -= new Vector3(0f, 0f, speed);
+                        }
                     }
                 }
             }
@@ -129,20 +147,17 @@ public class Game : MonoBehaviour
             nextSpawnTime = Random.Range(spawnEvery * 0.6f, spawnEvery * 1.5f); // Redéfinition du prochain délais à attendre pour l'apparition d'une voiture
             SpawnCar();
         }
-        // ==============
-        // Donne : direction et vitesse aux voitures + comparaison : distance (joueur <--> voiture) pour détecter collision. Condition de distance pour destruction VH
+        // ===== + direction et vitesse aux voitures + comparaison : distance (joueur <--> voiture) pour détecter collision. Condition de distance pour destruction VH
         for (int i = cars.Count - 1; i >= 0; i--)
         {
             Transform car = cars[i].transform;
             car.position += Vector3.right * carSpeed * Time.deltaTime;
 
+            // ===== CONDITION DE MORT =====
             if (Mathf.Abs(car.position.x - transform.position.x) < 1.5f && Mathf.Abs(car.position.z - transform.position.z) < 1.5f)
             {
-                Debug.Log("Hit!");
                 transform.position = start;
-                lastPosition = start.z;
-                score = 0;
-                UpScoreUI(score);
+                GameOver();
             }
 
             if (car.position.x > 15f)
@@ -188,7 +203,7 @@ public class Game : MonoBehaviour
     {
         if (scoreUI != null)
         {
-            scoreUI.text = "Score " + score;
+            scoreUI.text = score.ToString();
         }
     }
     // ===== FONCTION MISE A JOUR DU HIGHSCORE SUR L'INTERFACE DE JEU =====
@@ -196,7 +211,30 @@ public class Game : MonoBehaviour
     {
         if (highscoreUI != null)
         {
-            highscoreUI.text = "Highscore " + highscore;
+            highscoreUI.text = "BEST " + highscore;
         }
     }
+
+    void ResetScore()
+    {
+        score = 0;
+        lastPosition = start.z;
+        UpScoreUI(score);
+    }
+
+    void GameOver()
+    {
+        isDead = true;
+        if (isDead == true)
+        {
+            Time.timeScale = 0;
+            gameoverUI.text = "BANG !";
+        }
+        else
+        {
+            Time.timeScale = 1;
+            gameoverUI.text = "";
+        }
+    }
+
 }
