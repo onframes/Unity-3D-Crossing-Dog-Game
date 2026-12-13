@@ -15,11 +15,13 @@ public class Game : MonoBehaviour
     [SerializeField] private TMP_Text scoreUI;
     [SerializeField] private TMP_Text highscoreUI;
     [SerializeField] private TMP_Text gameoverUI;
-    [SerializeField] private TMP_Text pressUI;
+    // [SerializeField] private TMP_Text pressUI;
     private int lastLaneIndex = -1; // Garde en mémoire l'index en cours du tableau lanes[] (-1 dans Start() -> aucune voie n'est utilisé au lancement)
     private float nextSpawnTime; // Stock le temps à attendre avant la prochaine apparition de voiture
     private float lastPosition;
     private float timer;
+    // private float gameoverTimer;
+    // private float gameoverLoop = 0.5f;
     private bool isDead;
     private bool isPaused;
     private List<GameObject> cars = new List<GameObject>();
@@ -47,6 +49,12 @@ public class Game : MonoBehaviour
     { // Si le jeu est en pause ou que le joueur est mort, aucun mouvement autorisé mais si un appui sur espace est détecté, le jeu recommence
         if (isDead || isPaused)
         {
+            // gameoverTimer += Time.deltaTime;
+            // if (gameoverTimer > gameoverLoop)
+            // {
+            //    gameoverLoop - gameoverTimer;
+            //    pressUI.gameObject.SetActive(pressUI.activeSelf);
+            // }
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 gameoverUI.text = "";
@@ -224,6 +232,7 @@ public class Game : MonoBehaviour
 
     void GameOver()
     {
+
         isDead = true;
         if (isDead == true)
         {
