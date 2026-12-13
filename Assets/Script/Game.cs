@@ -1,9 +1,12 @@
 using UnityEngine;
 using System.Collections.Generic;
+using TMPro;
 
 public class Game : MonoBehaviour
 {
     // ===== COMPUTER =====
+    //private const string HighscoreKey = "Highscore";
+
     [SerializeField] private GameObject carPrefab;
     [SerializeField] private float[] lanes;
     [SerializeField] private float speed = 2f;
@@ -11,6 +14,8 @@ public class Game : MonoBehaviour
     [SerializeField] private float carSpeed = 8f;
     [SerializeField] private int score;
     [SerializeField] private int highscore;
+    [SerializeField] private TMP_Text scoreUI;
+    [SerializeField] private TMP_Text highscoreUI;
     private int lastLaneIndex = -1; // Garde en mémoire l'index en cours du tableau lanes[] (-1 dans Start() -> aucune voie n'est utilisé au lancement)
     private float nextSpawnTime; // Stock le temps à attendre avant la prochaine apparition de voiture
     private float lastPosition;
@@ -24,10 +29,14 @@ public class Game : MonoBehaviour
 
     void Start()
     {
-        start = transform.position;
-        lastPosition = start.z;
+        start = transform.position; // Position de départ du joueur (x = 0, y = 0, z = 0)
+        lastPosition = start.z;     // Précédente position du joueur (z = 0)
         nextSpawnTime = spawnEvery;
-        score = 0;
+
+        score = 0;            // Le score est égal à la position de départ du joueur : 0
+        highscore = PlayerPrefs.GetInt("Highscore", 0); // Sauvegarde du score au départ du jeu
+        UpScoreUI(score);
+        UpHighscoreUI(highscore);
     }
 
     void Update()
@@ -97,17 +106,16 @@ public class Game : MonoBehaviour
         transform.position = currentPosition;
 
         // ===== CONDITION DE SCORE =====
-        if(transform.position.z > lastPosition)
+        if (transform.position.z > lastPosition) // Si la position.z du joueur est supérieur à sa précédente position
         {
-            UpScore();
-            lastPosition = transform.position.z;
+            UpScore();                          // Augmentation du score
+            lastPosition = transform.position.z; // La précédente position devient la position actuelle
         }
-        else score = score;
 
         // ===== CONDITION DE VICTOIRE =====
-        if (transform.position.z >= 10f) // Si le joueur atteint la voie 10 (la fin)
+        if (transform.position.z >= 10f)        // Si le joueur atteint la fin du niveau (voie 10)
         {
-            transform.position = start; // Réapparition au point de départ
+            transform.position = start;         // C'est gagné : Réapparition au point de départ
             Debug.Log("You Made It!");
         }
 
@@ -115,7 +123,7 @@ public class Game : MonoBehaviour
         timer += Time.deltaTime;
 
         // =====
-        if (timer >= nextSpawnTime) // Si le chronomètre atteint la valeur de nextSpawnTime (1 au départ (voir fonction Start() ))
+        if (timer >= nextSpawnTime)             // Si le chronomètre atteint la valeur de nextSpawnTime (1 au départ (voir fonction Start() ))
         {
             timer = 0f; // Remis à zéro du chrono
             nextSpawnTime = Random.Range(spawnEvery * 0.6f, spawnEvery * 1.5f); // Redéfinition du prochain délais à attendre pour l'apparition d'une voiture
@@ -132,8 +140,9 @@ public class Game : MonoBehaviour
             {
                 Debug.Log("Hit!");
                 transform.position = start;
+                lastPosition = start.z;
                 score = 0;
-                Debug.Log("Score : " + 0);
+                UpScoreUI(score);
             }
 
             if (car.position.x > 15f)
@@ -163,9 +172,31 @@ public class Game : MonoBehaviour
     // ===== FONCTION AUGMENTATION DU SCORE =====
     void UpScore()
     {
-        score += 2;
-        if(score > highscore) highscore = score;
-        else highscore = highscore;
-        Debug.Log("Score : " + score + " Highscore : " + highscore);
+        score += Mathf.RoundToInt(speed); // Score augmente de speed (+2 float arrondi en +2 int)
+        UpScoreUI(score);
+
+        if (score > highscore)
+        {
+            highscore = score;
+            PlayerPrefs.SetInt("Highscore", highscore);
+            PlayerPrefs.Save();
+            UpHighscoreUI(highscore);
+        }
+    }
+    // ===== FONCTION MISE A JOUR DU SCORE SUR L'INTERFACE DE JEU =====
+    void UpScoreUI(int score)
+    {
+        if (scoreUI != null)
+        {
+            scoreUI.text = "Score " + score;
+        }
+    }
+    // ===== FONCTION MISE A JOUR DU HIGHSCORE SUR L'INTERFACE DE JEU =====
+    void UpHighscoreUI(float highscore)
+    {
+        if (highscoreUI != null)
+        {
+            highscoreUI.text = "Highscore " + highscore;
+        }
     }
 }
