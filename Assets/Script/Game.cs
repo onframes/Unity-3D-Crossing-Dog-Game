@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
+using UnityEngine.UI;
 using TMPro;
 
 public class Game : MonoBehaviour
@@ -15,13 +16,13 @@ public class Game : MonoBehaviour
     [SerializeField] private TMP_Text scoreUI;
     [SerializeField] private TMP_Text highscoreUI;
     [SerializeField] private TMP_Text gameoverUI;
-    // [SerializeField] private TMP_Text pressUI;
+    [SerializeField] private RawImage pressUI;
     private int lastLaneIndex = -1; // Garde en mémoire l'index en cours du tableau lanes[] (-1 dans Start() -> aucune voie n'est utilisé au lancement)
     private float nextSpawnTime; // Stock le temps à attendre avant la prochaine apparition de voiture
     private float lastPosition;
     private float timer;
-    // private float gameoverTimer;
-    // private float gameoverLoop = 0.5f;
+    private float gameoverTimer;
+    private float gameoverLoop = 0.5f;
     private bool isDead;
     private bool isPaused;
     private List<GameObject> cars = new List<GameObject>();
@@ -38,23 +39,28 @@ public class Game : MonoBehaviour
         nextSpawnTime = spawnEvery;
         isPaused = false;
         isDead = false;
-        score = 0;            // Le score est égal à la position de départ du joueur : 0
+        score = 0;
         highscore = PlayerPrefs.GetInt("Highscore", 0); // Sauvegarde du score au départ du jeu
         gameoverUI.text = "";
         UpScoreUI(score);
         UpHighscoreUI(highscore);
+        pressUI.gameObject.SetActive(false);
     }
 
     void Update()
     { // Si le jeu est en pause ou que le joueur est mort, aucun mouvement autorisé mais si un appui sur espace est détecté, le jeu recommence
         if (isDead || isPaused)
         {
-            // gameoverTimer += Time.deltaTime;
-            // if (gameoverTimer > gameoverLoop)
-            // {
-            //    gameoverLoop - gameoverTimer;
-            //    pressUI.gameObject.SetActive(pressUI.activeSelf);
-            // }
+            gameoverTimer += Time.unscaledDeltaTime; // Lancement  d'un timer
+            if (gameoverTimer > gameoverLoop)
+            {
+                if (pressUI != null)
+                {
+                    gameoverTimer -= gameoverLoop;
+                    pressUI.gameObject.SetActive(!pressUI.gameObject.activeSelf);
+                }
+                else Debug.Log("Press UI is null");
+            }
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 gameoverUI.text = "";
