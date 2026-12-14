@@ -1180,7 +1180,7 @@ MonoBehaviour:
   hiddenRestartButton: {fileID: 2127885126}
   pressUI: {fileID: 1986549186}
   pauseUI: {fileID: 1753305990}
-  pauseButton: {fileID: 0}
+  pauseButton: {fileID: 322824830}
   backgroundUI: {fileID: 1964020734}
 --- !u!1 &1427014649
 GameObject:
@@ -2330,7 +2330,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2127885127
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2629,8 +2629,8 @@ SceneRoots:
   - {fileID: 871527264}
   - {fileID: 1319598680}
   - {fileID: 5016576164202171642}
+  - {fileID: 1536900083}
   - {fileID: 1756546838}
   - {fileID: 1310112904}
   - {fileID: 1604268995}
   - {fileID: 1753305994}
-  - {fileID: 1536900083}
