@@ -15,14 +15,15 @@ public class Game : MonoBehaviour
     [SerializeField] private int highscore;
     [SerializeField] private TMP_Text scoreUI;
     [SerializeField] private TMP_Text highscoreUI;
-    [SerializeField] private TMP_Text gameoverUI;
-    [SerializeField] private RawImage pressUI;
-    private int lastLaneIndex = -1; // Garde en mémoire l'index en cours du tableau lanes[] (-1 dans Start() -> aucune voie n'est utilisé au lancement)
+    [SerializeField] private GameObject gameoverUI;
+    [SerializeField] private GameObject pressUI;
+    [SerializeField] private GameObject pauseUI;
+    private int lastLaneIndex = -1; // Index en cours du tableau lanes[] (-1 -> aucune voie n'est utilisé au lancement)
     private float nextSpawnTime; // Stock le temps à attendre avant la prochaine apparition de voiture
     private float lastPosition;
     private float timer;
     private float gameoverTimer;
-    private float gameoverLoop = 0.5f;
+    private float pressUILoop = 0.5f;
     private bool isDead;
     private bool isPaused;
     private List<GameObject> cars = new List<GameObject>();
@@ -33,42 +34,37 @@ public class Game : MonoBehaviour
     private float minSwipeDistance = 50f; // Distance minimale en pixels pour valider un swipe
 
     void Start()
-    {
-        start = transform.position; // Position de départ du joueur (x = 0, y = 0, z = 0)
-        lastPosition = start.z;     // Précédente position du joueur (z = 0)
+    {   // Position de départ du joueur (x = 0, y = 0, z = 0)
+        start = transform.position;
+
+        // == Gestion apparition de voiture ==
         nextSpawnTime = spawnEvery;
+
+        // == Pause & Death screen
         isPaused = false;
         isDead = false;
+
+        // == Score ==
         score = 0;
+        lastPosition = start.z; // Précédente position du joueur (z = 0 au démarrage) (permet de comptabiliser uniquement un pas vers l'avant pour le score)
         highscore = PlayerPrefs.GetInt("Highscore", 0); // Sauvegarde du score au départ du jeu
-        gameoverUI.text = "";
         UpScoreUI(score);
         UpHighscoreUI(highscore);
-        pressUI.gameObject.SetActive(false);
+
+        // == Game Over ==
+        gameoverUI.SetActive(false); // Menu gameover désactivé au démarrage
+        pressUI.SetActive(false);
     }
 
     void Update()
-    { // Si le jeu est en pause ou que le joueur est mort, aucun mouvement autorisé mais si un appui sur espace est détecté, le jeu recommence
-        if (isDead || isPaused)
+    { // Si joueur mort, 0 déplacement autorisé
+        if (isDead)
         {
-            gameoverTimer += Time.unscaledDeltaTime; // Lancement  d'un timer
-            if (gameoverTimer > gameoverLoop)
-            {
-                if (pressUI != null)
-                {
-                    gameoverTimer -= gameoverLoop;
-                    pressUI.gameObject.SetActive(!pressUI.gameObject.activeSelf);
-                }
-                else Debug.Log("Press UI is null");
-            }
+            // Si espace détecté
             if (Input.GetKeyDown(KeyCode.Space))
             {
-                gameoverUI.text = "";
-                ResetScore();
-                Time.timeScale = 1;
-                isDead = false;
+                ExitGameover();
             }
-            else return;
         }
         else
         {
@@ -89,6 +85,11 @@ public class Game : MonoBehaviour
             else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D))
             {
                 transform.position += new Vector3(speed, 0f, 0f);
+            }
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                Pause();
             }
 
             // ===== Déplacement smartphone =====
@@ -141,14 +142,12 @@ public class Game : MonoBehaviour
         if (transform.position.z > lastPosition) // Si la position.z du joueur est supérieur à sa précédente position
         {
             UpScore();                          // Augmentation du score
-            lastPosition = transform.position.z; // La précédente position devient la position actuelle
         }
 
         // ===== CONDITION DE VICTOIRE =====
         if (transform.position.z >= 10f)        // Si le joueur atteint la fin du niveau (voie 10)
         {
             transform.position = start;         // C'est gagné : Réapparition au point de départ
-            Debug.Log("You Made It!");
         }
 
         // ===== CREATION DU TIMER =====
@@ -170,10 +169,9 @@ public class Game : MonoBehaviour
             // ===== CONDITION DE MORT =====
             if (Mathf.Abs(car.position.x - transform.position.x) < 1.5f && Mathf.Abs(car.position.z - transform.position.z) < 1.5f)
             {
-                transform.position = start;
                 GameOver();
             }
-
+            // ===== CONDITION DE DISPARITION DES VOITURES
             if (car.position.x > 15f)
             {
                 Destroy(cars[i]);
@@ -201,6 +199,7 @@ public class Game : MonoBehaviour
     // ===== FONCTION AUGMENTATION DU SCORE =====
     void UpScore()
     {
+        lastPosition = transform.position.z; // La précédente position devient la position actuelle
         score += Mathf.RoundToInt(speed); // Score augmente de speed (+2 float arrondi en +2 int)
         UpScoreUI(score);
 
@@ -225,7 +224,7 @@ public class Game : MonoBehaviour
     {
         if (highscoreUI != null)
         {
-            highscoreUI.text = "BEST " + highscore;
+            highscoreUI.text = highscore.ToString();
         }
     }
 
@@ -238,18 +237,62 @@ public class Game : MonoBehaviour
 
     void GameOver()
     {
-
+        transform.position = start;
         isDead = true;
-        if (isDead == true)
+        if (isDead)
         {
             Time.timeScale = 0;
-            gameoverUI.text = "BANG !";
+            gameoverUI.SetActive(true);
+            gameoverTimer += Time.unscaledDeltaTime; // Timer go
+            if (gameoverTimer > pressUILoop) // Si Timer supérieur à pressUIloop
+            {
+                if (pressUI != null)
+                {
+                    gameoverTimer -= pressUILoop; // Reset Timer
+                    pressUI.SetActive(!pressUI.gameObject.activeSelf); // Affichage / désaffichage de pressUI
+                }
+            }
         }
         else
         {
             Time.timeScale = 1;
-            gameoverUI.text = "";
+            gameoverUI.SetActive(false);
         }
     }
 
+    void ExitGameover()
+    {
+        ResetScore(); // Score à 0,
+        Time.timeScale = 1; // Relance du temps
+        gameoverUI.SetActive(false); // Désactivation menu gameover
+        isDead = false;
+    }
+
+    void Pause()
+    {
+        isPaused = !isPaused;
+        if (isPaused)
+        {
+            pauseUI.SetActive(true);
+            Time.timeScale = 0;
+        }
+        else
+        {
+            pauseUI.SetActive(false);
+            Time.timeScale = 1;
+        }
+    }
+
+    public void ResumeGame()
+    {
+        if (isPaused)
+        {
+            pauseUI.SetActive(false);
+        }
+    }
+
+    public void QuitGame()
+    {
+        Application.Quit();
+    }
 }
