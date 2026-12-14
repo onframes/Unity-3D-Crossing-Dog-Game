@@ -16,8 +16,11 @@ public class Game : MonoBehaviour
     [SerializeField] private TMP_Text scoreUI;
     [SerializeField] private TMP_Text highscoreUI;
     [SerializeField] private GameObject gameoverUI;
+    [SerializeField] private GameObject hiddenRestartButton;
     [SerializeField] private GameObject pressUI;
     [SerializeField] private GameObject pauseUI;
+    [SerializeField] private GameObject pauseButton;
+    [SerializeField] private GameObject backgroundUI;
     private int lastLaneIndex = -1; // Index en cours du tableau lanes[] (-1 -> aucune voie n'est utilisé au lancement)
     private float nextSpawnTime; // Stock le temps à attendre avant la prochaine apparition de voiture
     private float lastPosition;
@@ -43,6 +46,7 @@ public class Game : MonoBehaviour
         // == Pause & Death screen
         isPaused = false;
         isDead = false;
+        pauseUI.SetActive(false);
 
         // == Score ==
         score = 0;
@@ -60,11 +64,25 @@ public class Game : MonoBehaviour
     { // Si joueur mort, 0 déplacement autorisé
         if (isDead)
         {
+            gameoverTimer += Time.unscaledDeltaTime; // Timer go
+            if (gameoverTimer > pressUILoop) // Si Timer supérieur à pressUIloop
+            {
+                if (pressUI != null)
+                {
+                    gameoverTimer -= pressUILoop; // Reset Timer
+                    pressUI.SetActive(!pressUI.activeSelf); // Affichage / désaffichage de pressUI (LOOP)
+                }
+            }
             // Si espace détecté
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 ExitGameover();
             }
+        }
+        else if (isPaused)
+        {
+            pauseButton.SetActive(false);
+            return;
         }
         else
         {
@@ -220,7 +238,7 @@ public class Game : MonoBehaviour
         }
     }
     // ===== FONCTION MISE A JOUR DU HIGHSCORE SUR L'INTERFACE DE JEU =====
-    void UpHighscoreUI(float highscore)
+    void UpHighscoreUI(int highscore)
     {
         if (highscoreUI != null)
         {
@@ -237,43 +255,44 @@ public class Game : MonoBehaviour
 
     void GameOver()
     {
+        pauseButton.SetActive(false);
         transform.position = start;
+        if (isPaused) return;
         isDead = true;
         if (isDead)
         {
             Time.timeScale = 0;
             gameoverUI.SetActive(true);
-            gameoverTimer += Time.unscaledDeltaTime; // Timer go
-            if (gameoverTimer > pressUILoop) // Si Timer supérieur à pressUIloop
-            {
-                if (pressUI != null)
-                {
-                    gameoverTimer -= pressUILoop; // Reset Timer
-                    pressUI.SetActive(!pressUI.gameObject.activeSelf); // Affichage / désaffichage de pressUI
-                }
-            }
+            backgroundUI.SetActive(true);
+            hiddenRestartButton.SetActive(true);
         }
         else
         {
             Time.timeScale = 1;
             gameoverUI.SetActive(false);
+            backgroundUI.SetActive(false);
+            hiddenRestartButton.SetActive(false);
         }
     }
 
-    void ExitGameover()
+    public void ExitGameover()
     {
         ResetScore(); // Score à 0,
         Time.timeScale = 1; // Relance du temps
         gameoverUI.SetActive(false); // Désactivation menu gameover
+        pressUI.SetActive(false);
+        backgroundUI.SetActive(false);
         isDead = false;
+        pauseButton.SetActive(true);
     }
 
-    void Pause()
+    public void Pause()
     {
+        if (isDead) return;
         isPaused = !isPaused;
         if (isPaused)
         {
-            pauseUI.SetActive(true);
+            pauseUI.SetActive(!pauseUI.activeSelf);
             Time.timeScale = 0;
         }
         else
@@ -288,11 +307,19 @@ public class Game : MonoBehaviour
         if (isPaused)
         {
             pauseUI.SetActive(false);
+            pauseButton.SetActive(true);
+            Time.timeScale = 1;
+            isPaused = false;
         }
     }
 
     public void QuitGame()
     {
-        Application.Quit();
+        Time.timeScale = 1;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
     }
 }
