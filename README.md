@@ -1,16 +1,12 @@
 # 🚦 CrossingDog 
 
-CrossingDog — Prototype v0.1.0
-
-Première version jouable du prototype **CrossingDog**, développé sous Unity (C#) par **OnFrames**.
-
-
+**CrossingDog — v0.2.0** développé sous Unity (C#) par **OnFrames**.
 
 ### Jouer en ligne
 La version navigateur (WebGL) est disponible directement sur itch.io : [onframes.itch.io](https://onframes.itch.io)
 
 ### Note de version
-Il s'agit d'un prototype technique en cours de développement (sans système de score, menu ni habillage sonore définitif).
+Il s'agit d'un prototype technique en cours de développement (sans menu ni habillage sonore définitif).
 
 
 ---
@@ -19,8 +15,7 @@ Il s'agit d'un prototype technique en cours de développement (sans système de 
 
 | Touche | Action |
 | :--- | :--- |
-| **`Z` / `Q` / `S` / `D`** ou **Flèches** | Déplacer le joueur |
-| **`R`** *(si implémenté)* | Recommencer la partie |
+| **`Z` / `Q` / `S` / `D`** / **Flèches** ou **Tactile**| Déplacer le joueur |
 
 ---
 
@@ -49,8 +44,6 @@ Il s'agit d'un prototype technique en cours de développement (sans système de 
 
 ### 📌 Pistes d'amélioration (Roadmap)
 
-- [ ] Ajouter un système de score basé sur la distance parcourue
-- [ ] Intégrer un écran de Game Over et un bouton Rejouer
 - [ ] Ajouter des effets sonores (circulation, collision, déplacement)
 - [ ] Varier la vitesse et le type d'obstacles par voie
 
