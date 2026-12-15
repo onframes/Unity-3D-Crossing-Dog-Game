@@ -1,18 +1,42 @@
 using UnityEngine;
 using System.Collections.Generic;
-using UnityEngine.UI;
 using TMPro;
 
 public class Game : MonoBehaviour
 {
+    private class RoadLane
+    {
+        public GameObject rowObject;
+        public float z;
+        public int direction; // 1 = gauche -> droite, -1 = droite -> gauche
+        public float laneSpeed;
+        public float spawnTimer;
+        public float nextSpawnDelay;
+        public List<GameObject> laneCars = new List<GameObject>();
+    }
+
     // ===== COMPUTER =====
     [SerializeField] private GameObject carPrefab;
-    [SerializeField] private float[] lanes;
     [SerializeField] private float speed = 2f;
-    [SerializeField] private float spawnEvery = 1f; // Temps à attendre entre chaque apparition de voiture
-    [SerializeField] private float carSpeed = 8f;
+    [SerializeField] private float spawnEvery = 2.2f;
+    [SerializeField] private float carSpeed = 6.5f;
+    [SerializeField] private float minCarGapX = 6.5f;
+    [SerializeField] private int maxCarsPerLane = 3;
     [SerializeField] private int score;
     [SerializeField] private int highscore;
+    [SerializeField] private GameObject grass;
+    [SerializeField] private GameObject road;
+    [SerializeField] private int rowsAhead = 15;
+    [SerializeField] private float despawnBehindDistance = 12f;
+    [SerializeField] private int rowsBehindStart = 3;
+    [SerializeField] private int maxBackwardSteps = 2;
+    [SerializeField] private float followSmooth = 8f;
+    private float minAllowedZ;
+
+    private float nextRowZ = 0f;
+    private List<GameObject> grassRows = new List<GameObject>();
+    private List<RoadLane> roadLanes = new List<RoadLane>();
+
     [SerializeField] private TMP_Text scoreUI;
     [SerializeField] private TMP_Text highscoreUI;
     [SerializeField] private GameObject gameoverUI;
@@ -21,125 +45,182 @@ public class Game : MonoBehaviour
     [SerializeField] private GameObject pauseUI;
     [SerializeField] private GameObject pauseButton;
     [SerializeField] private GameObject backgroundUI;
-    private int lastLaneIndex = -1; // Index en cours du tableau lanes[] (-1 -> aucune voie n'est utilisé au lancement)
-    private float nextSpawnTime; // Stock le temps à attendre avant la prochaine apparition de voiture
+
     private float lastPosition;
-    private float timer;
     private float gameoverTimer;
     private float pressUILoop = 0.5f;
     private bool isDead;
     private bool isPaused;
-    private List<GameObject> cars = new List<GameObject>();
     private Vector3 start;
+    private Vector3 camOffset;
 
     // ===== MOBILE =====
     private Vector2 touchStartPos;
-    private float minSwipeDistance = 50f; // Distance minimale en pixels pour valider un swipe
+    private float minSwipeDistance = 50f;
 
     void Start()
-    {   // Position de départ du joueur (x = 0, y = 0, z = 0)
+    {
         start = transform.position;
+        minAllowedZ = start.z;
 
-        // == Gestion apparition de voiture ==
-        nextSpawnTime = spawnEvery;
+        // Génère d'abord les bandes d'herbe derrière le point de départ
+        for (int i = rowsBehindStart; i > 0; i--)
+        {
+            float zPos = start.z - (i * speed);
+            GameObject grassRow = Instantiate(grass, new Vector3(0f, 0f, zPos), Quaternion.identity);
+            grassRows.Add(grassRow);
+        }
 
-        // == Pause & Death screen
+        // 3 premières lignes en herbe pour un départ safe
+        for (int i = 0; i < 3; i++)
+        {
+            SpawnRow(true);
+        }
+
+        UpdateTerrain();
+
         isPaused = false;
         isDead = false;
-        pauseUI.SetActive(false);
+        if (pauseUI != null) pauseUI.SetActive(false);
 
-        // == Score ==
         score = 0;
-        lastPosition = start.z; // Précédente position du joueur (z = 0 au démarrage) (permet de comptabiliser uniquement un pas vers l'avant pour le score)
-        highscore = PlayerPrefs.GetInt("Highscore", 0); // Sauvegarde du score au départ du jeu
+        lastPosition = start.z;
+        highscore = PlayerPrefs.GetInt("Highscore", 0);
         UpScoreUI(score);
         UpHighscoreUI(highscore);
 
-        // == Game Over ==
-        gameoverUI.SetActive(false); // Menu gameover désactivé au démarrage
-        pressUI.SetActive(false);
+        if (gameoverUI != null) gameoverUI.SetActive(false);
+        if (pressUI != null) pressUI.SetActive(false);
+
+        if (Camera.main != null)
+        {
+            camOffset = Camera.main.transform.position - transform.position;
+        }
     }
 
     void Update()
-    { // Si joueur mort, 0 déplacement autorisé
+    {
         if (isDead)
         {
-            gameoverTimer += Time.unscaledDeltaTime; // Timer go
-            if (gameoverTimer > pressUILoop) // Si Timer supérieur à pressUIloop
+            gameoverTimer += Time.unscaledDeltaTime;
+            if (gameoverTimer > pressUILoop)
             {
                 if (pressUI != null)
                 {
-                    gameoverTimer -= pressUILoop; // Reset Timer
-                    pressUI.SetActive(!pressUI.activeSelf); // Affichage / désaffichage de pressUI (LOOP)
+                    gameoverTimer -= pressUILoop;
+                    pressUI.SetActive(!pressUI.activeSelf);
                 }
             }
-            // Si espace détecté
+
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 ExitGameover();
             }
             return;
         }
-        else
+
+        if (Input.GetKeyDown(KeyCode.Escape))
         {
-            // ===== Déplacement au clavier =====
-            if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Z))
-            {
-                transform.position += new Vector3(0f, 0f, speed);
-            }
-            else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S))
-            {
-                transform.position -= new Vector3(0f, 0f, speed);
-            }
+            Pause();
+        }
 
-            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.Q))
-            {
-                transform.position -= new Vector3(speed, 0f, 0f);
-            }
-            else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D))
-            {
-                transform.position += new Vector3(speed, 0f, 0f);
-            }
+        if (isPaused) return;
 
-            if (Input.GetKeyDown(KeyCode.Escape))
+        HandleInput();
+        ClampPlayerX();
+
+        if (transform.position.z > lastPosition)
+        {
+            UpScore();
+        }
+
+        UpdateTerrain();
+        UpdateTraffic();
+
+        if (transform.position.z > start.z)
+        {
+            minAllowedZ = Mathf.Max(start.z, transform.position.z - (maxBackwardSteps * speed));
+        }
+    }
+
+    void LateUpdate()
+    {
+        if (Camera.main == null || isDead) return;
+
+        Transform cam = Camera.main.transform;
+        float targetZ = transform.position.z + camOffset.z;
+        Vector3 desiredPos = new Vector3(cam.position.x, cam.position.y, targetZ);
+        cam.position = Vector3.Lerp(cam.position, desiredPos, followSmooth * Time.deltaTime);
+    }
+
+    private void HandleInput()
+    {
+        // ===== CLAVIER =====
+        if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.Z))
+        {
+            transform.position += new Vector3(0f, 0f, speed);
+        }
+        else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S))
+        {
+            float targetBackZ = transform.position.z - speed;
+            if (targetBackZ >= minAllowedZ)
             {
-                Pause();
+                transform.position = new Vector3(transform.position.x, transform.position.y, targetBackZ);
             }
+        }
 
-            // ===== Déplacement smartphone =====
-            if (Input.touchCount > 0)
+        if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.Q))
+        {
+            transform.position -= new Vector3(speed, 0f, 0f);
+        }
+        else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D))
+        {
+            transform.position += new Vector3(speed, 0f, 0f);
+        }
+
+        // ===== MOBILE (SWIPE) =====
+        if (Input.touchCount > 0)
+        {
+            Touch touch = Input.GetTouch(0);
+
+            if (touch.phase == TouchPhase.Began)
             {
-                Touch touch = Input.GetTouch(0);
-
-                if (touch.phase == TouchPhase.Began)
+                touchStartPos = touch.position;
+            }
+            else if (touch.phase == TouchPhase.Ended)
+            {
+                Vector2 delta = touch.position - touchStartPos;
+                if (delta.magnitude >= minSwipeDistance)
                 {
-                    touchStartPos = touch.position;
-                }
-                else if (touch.phase == TouchPhase.Ended)
-                {
-                    Vector2 delta = touch.position - touchStartPos;
-                    if (delta.magnitude >= minSwipeDistance)
+                    if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
                     {
-                        if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
-                        {
-                            if (delta.x > 0) transform.position += new Vector3(speed, 0f, 0f);
-                            else transform.position -= new Vector3(speed, 0f, 0f);
-                        }
+                        if (delta.x > 0) transform.position += new Vector3(speed, 0f, 0f);
+                        else transform.position -= new Vector3(speed, 0f, 0f);
+                    }
+                    else
+                    {
+                        if (delta.y > 0) transform.position += new Vector3(0f, 0f, speed);
                         else
                         {
-                            if (delta.y > 0) transform.position += new Vector3(0f, 0f, speed);
-                            else transform.position -= new Vector3(0f, 0f, speed);
+                            float targetBackZ = transform.position.z - speed;
+                            if (targetBackZ >= minAllowedZ)
+                            {
+                                transform.position = new Vector3(transform.position.x, transform.position.y, targetBackZ);
+                            }
                         }
                     }
                 }
             }
         }
+    }
 
-        // ===== RESPONSIVE SCREEN FOR MOBILE =====
+    private void ClampPlayerX()
+    {
         Vector3 currentPosition = transform.position;
         float minX = -4f;
         float maxX = 4f;
         Camera cam = Camera.main;
+
         if (cam != null)
         {
             float dist = Mathf.Abs(currentPosition.z - cam.transform.position.z);
@@ -149,72 +230,163 @@ public class Game : MonoBehaviour
             minX = Mathf.Max(minX, leftVisibleX);
             maxX = Mathf.Min(maxX, rightVisibleX);
         }
+
         currentPosition.x = Mathf.Clamp(currentPosition.x, minX, maxX);
         transform.position = currentPosition;
+    }
 
-        // ===== CONDITION DE SCORE =====
-        if (transform.position.z > lastPosition) // Si la position.z du joueur est supérieur à sa précédente position
+    private void SpawnRow(bool forceGrass)
+    {
+        bool isGrass = forceGrass || Random.value < 0.4f;
+        GameObject prefab = isGrass ? grass : road;
+
+        if (prefab != null)
         {
-            UpScore();                          // Augmentation du score
-        }
+            GameObject row = Instantiate(prefab, new Vector3(0f, 0f, nextRowZ), Quaternion.identity);
 
-        // ===== CONDITION DE VICTOIRE =====
-        if (transform.position.z >= 10f)        // Si le joueur atteint la fin du niveau (voie 10)
-        {
-            transform.position = start;         // C'est gagné : Réapparition au point de départ
-        }
-
-        // ===== CREATION DU TIMER =====
-        timer += Time.deltaTime;
-
-        // =====
-        if (timer >= nextSpawnTime)             // Si le chronomètre atteint la valeur de nextSpawnTime (1 au départ (voir fonction Start() ))
-        {
-            timer = 0f; // Remis à zéro du chrono
-            nextSpawnTime = Random.Range(spawnEvery * 0.6f, spawnEvery * 1.5f); // Redéfinition du prochain délais à attendre pour l'apparition d'une voiture
-            SpawnCar();
-        }
-        // ===== + direction et vitesse aux voitures + comparaison : distance (joueur <--> voiture) pour détecter collision. Condition de distance pour destruction VH
-        for (int i = cars.Count - 1; i >= 0; i--)
-        {
-            Transform car = cars[i].transform;
-            car.position += Vector3.right * carSpeed * Time.deltaTime;
-
-            // ===== CONDITION DE MORT =====
-            if (Mathf.Abs(car.position.x - transform.position.x) < 1.5f && Mathf.Abs(car.position.z - transform.position.z) < 1.5f)
+            if (isGrass)
             {
-                GameOver();
+                grassRows.Add(row);
             }
-            // ===== CONDITION DE DISPARITION DES VOITURES
-            if (car.position.x > 15f)
+            else
             {
-                Destroy(cars[i]);
-                cars.RemoveAt(i);
+                RoadLane lane = new RoadLane
+                {
+                    rowObject = row,
+                    z = nextRowZ,
+                    direction = Random.value < 0.5f ? 1 : -1,
+                    laneSpeed = carSpeed * Random.Range(0.65f, 1.05f),
+                    spawnTimer = Random.Range(0f, spawnEvery * 0.8f),
+                    nextSpawnDelay = Random.Range(spawnEvery * 0.85f, spawnEvery * 1.45f)
+                };
+                roadLanes.Add(lane);
+            }
+        }
+
+        nextRowZ += speed;
+    }
+
+    private void UpdateTerrain()
+    {
+        while (nextRowZ < transform.position.z + (rowsAhead * speed))
+        {
+            SpawnRow(false);
+        }
+
+        float cleanupZ = transform.position.z - despawnBehindDistance;
+
+        while (grassRows.Count > 0 && grassRows[0].transform.position.z < cleanupZ)
+        {
+            Destroy(grassRows[0]);
+            grassRows.RemoveAt(0);
+        }
+
+        while (roadLanes.Count > 0 && roadLanes[0].z < cleanupZ)
+        {
+            CleanupRoadLane(roadLanes[0]);
+            roadLanes.RemoveAt(0);
+        }
+    }
+
+    private void CleanupRoadLane(RoadLane lane)
+    {
+        for (int i = lane.laneCars.Count - 1; i >= 0; i--)
+        {
+            if (lane.laneCars[i] != null)
+            {
+                Destroy(lane.laneCars[i]);
+            }
+        }
+        lane.laneCars.Clear();
+
+        if (lane.rowObject != null)
+        {
+            Destroy(lane.rowObject);
+        }
+    }
+
+    private void UpdateTraffic()
+    {
+        if (carPrefab == null) return;
+
+        for (int l = 0; l < roadLanes.Count; l++)
+        {
+            RoadLane lane = roadLanes[l];
+
+            // Apparition contrôlée : limite par voie + écart minimum en X
+            lane.spawnTimer += Time.deltaTime;
+            if (lane.spawnTimer >= lane.nextSpawnDelay)
+            {
+                lane.spawnTimer = 0f;
+                lane.nextSpawnDelay = Random.Range(spawnEvery * 0.85f, spawnEvery * 1.45f);
+
+                if (lane.laneCars.Count < maxCarsPerLane)
+                {
+                    TrySpawnCarOnLane(lane);
+                }
+            }
+
+            // Déplacement + collision + nettoyage des voitures de cette voie
+            for (int i = lane.laneCars.Count - 1; i >= 0; i--)
+            {
+                GameObject carObj = lane.laneCars[i];
+                if (carObj == null)
+                {
+                    lane.laneCars.RemoveAt(i);
+                    continue;
+                }
+
+                Transform car = carObj.transform;
+                car.position += Vector3.right * lane.direction * lane.laneSpeed * Time.deltaTime;
+
+                if (Mathf.Abs(car.position.x - transform.position.x) < 1.35f &&
+                    Mathf.Abs(car.position.z - transform.position.z) < 1.35f)
+                {
+                    GameOver();
+                    return;
+                }
+
+                bool outOfBounds = (lane.direction == 1 && car.position.x > 16f) ||
+                                   (lane.direction == -1 && car.position.x < -16f);
+
+                if (outOfBounds)
+                {
+                    Destroy(carObj);
+                    lane.laneCars.RemoveAt(i);
+                }
             }
         }
     }
-    // ===== FONCTION APPARITION DES VOITURES =====
-    void SpawnCar()
-    {
-        if (lanes == null || lanes.Length == 0 || carPrefab == null) return;
 
-        // ===== EVITE L'APPARITION DE VOITURE SUR LA MEME LIGNE =====
-        int index = Random.Range(0, lanes.Length);
-        if (lanes.Length > 1 && index == lastLaneIndex)
-        {   // Décale l'index d'apparition des voitures sur l'axe x d'une case (+ 1) si il y a au moins 2 voies ET si la voie est la même que la précédente
-            index = (index + 1) % lanes.Length;  // L'opérateur modulo (% lanes.Length) fait revenir à 0 si on dépasse la fin du tableau (par exemple (2 + 1) % 3 = 0)
+    private void TrySpawnCarOnLane(RoadLane lane)
+    {
+        float spawnX = lane.direction == 1 ? -15f : 15f;
+
+        // Vérifie qu'aucune voiture déjà présente sur cette voie n'est trop près du spawn
+        for (int i = 0; i < lane.laneCars.Count; i++)
+        {
+            GameObject existing = lane.laneCars[i];
+            if (existing == null) continue;
+
+            if (Mathf.Abs(existing.transform.position.x - spawnX) < minCarGapX)
+            {
+                return;
+            }
         }
-        lastLaneIndex = index;
 
-        Vector3 spawnPosition = new Vector3(Random.Range(-15f, -20f), 0.5f, lanes[index]);
-        GameObject car = Instantiate(carPrefab, spawnPosition, Quaternion.identity);
-        cars.Add(car);
+        Vector3 spawnPos = new Vector3(spawnX, 0.5f, lane.z);
+        Quaternion rot = lane.direction == 1
+            ? Quaternion.identity
+            : Quaternion.Euler(0f, 180f, 0f);
+
+        GameObject car = Instantiate(carPrefab, spawnPos, rot);
+        lane.laneCars.Add(car);
     }
-    // ===== FONCTION AUGMENTATION DU SCORE =====
-    void UpScore()
+
+    private void UpScore()
     {
-        lastPosition = transform.position.z; // La précédente position devient la position actuelle
-        score += Mathf.RoundToInt(speed); // Score augmente de speed (+2 float arrondi en +2 int)
+        lastPosition = transform.position.z;
+        score += Mathf.RoundToInt(speed);
         UpScoreUI(score);
 
         if (score > highscore)
@@ -225,16 +397,23 @@ public class Game : MonoBehaviour
             UpHighscoreUI(highscore);
         }
     }
-    // ===== FONCTION MISE A JOUR DU SCORE SUR L'INTERFACE DE JEU =====
-    void UpScoreUI(int score)
+
+    private void ResetScore()
+    {
+        score = 0;
+        lastPosition = start.z;
+        UpScoreUI(score);
+    }
+
+    private void UpScoreUI(int score)
     {
         if (scoreUI != null)
         {
             scoreUI.text = score.ToString();
         }
     }
-    // ===== FONCTION MISE A JOUR DU HIGHSCORE SUR L'INTERFACE DE JEU =====
-    void UpHighscoreUI(int highscore)
+
+    private void UpHighscoreUI(int highscore)
     {
         if (highscoreUI != null)
         {
@@ -242,44 +421,30 @@ public class Game : MonoBehaviour
         }
     }
 
-    void ResetScore()
+    private void GameOver()
     {
-        score = 0;
-        lastPosition = start.z;
-        UpScoreUI(score);
-    }
-
-    void GameOver()
-    {
-        pauseButton.SetActive(false);
+        if (pauseButton != null) pauseButton.SetActive(false);
         transform.position = start;
+
         if (isPaused) return;
         isDead = true;
-        if (isDead)
-        {
-            Time.timeScale = 0;
-            gameoverUI.SetActive(true);
-            backgroundUI.SetActive(true);
-            hiddenRestartButton.SetActive(true);
-        }
-        else
-        {
-            Time.timeScale = 1;
-            gameoverUI.SetActive(false);
-            backgroundUI.SetActive(false);
-            hiddenRestartButton.SetActive(false);
-        }
+
+        Time.timeScale = 0f;
+        if (gameoverUI != null) gameoverUI.SetActive(true);
+        if (backgroundUI != null) backgroundUI.SetActive(true);
+        if (hiddenRestartButton != null) hiddenRestartButton.SetActive(true);
     }
 
     public void ExitGameover()
     {
-        ResetScore(); // Score à 0,
-        Time.timeScale = 1; // Relance du temps
-        gameoverUI.SetActive(false); // Désactivation menu gameover
-        pressUI.SetActive(false);
-        backgroundUI.SetActive(false);
+        ResetScore();
+        Time.timeScale = 1f;
+        if (gameoverUI != null) gameoverUI.SetActive(false);
+        if (pressUI != null) pressUI.SetActive(false);
+        if (backgroundUI != null) backgroundUI.SetActive(false);
         isDead = false;
-        pauseButton.SetActive(true);
+        if (pauseButton != null) pauseButton.SetActive(true);
+        minAllowedZ = start.z;
     }
 
     public void Pause()
@@ -287,18 +452,17 @@ public class Game : MonoBehaviour
         if (isDead) return;
         isPaused = !isPaused;
 
-        if (isPaused == true)
+        if (isPaused)
         {
-            pauseUI.SetActive(true);
-            pauseButton.SetActive(false);
-            Time.timeScale = 0;
-
+            if (pauseUI != null) pauseUI.SetActive(true);
+            if (pauseButton != null) pauseButton.SetActive(false);
+            Time.timeScale = 0f;
         }
         else
         {
-            pauseUI.SetActive(false);
-            pauseButton.SetActive(true);
-            Time.timeScale = 1;
+            if (pauseUI != null) pauseUI.SetActive(false);
+            if (pauseButton != null) pauseButton.SetActive(true);
+            Time.timeScale = 1f;
         }
     }
 
@@ -306,20 +470,20 @@ public class Game : MonoBehaviour
     {
         if (isPaused)
         {
-            pauseUI.SetActive(false);
-            pauseButton.SetActive(true);
-            Time.timeScale = 1;
+            if (pauseUI != null) pauseUI.SetActive(false);
+            if (pauseButton != null) pauseButton.SetActive(true);
+            Time.timeScale = 1f;
             isPaused = false;
         }
     }
 
     public void QuitGame()
     {
-        Time.timeScale = 1;
+        Time.timeScale = 1f;
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else
-            Application.Quit();
+        Application.Quit();
 #endif
     }
 }
