@@ -78,10 +78,6 @@ public class Game : MonoBehaviour
             {
                 ExitGameover();
             }
-        }
-        else if (isPaused)
-        {
-            pauseButton.SetActive(false);
             return;
         }
         else
@@ -290,14 +286,18 @@ public class Game : MonoBehaviour
     {
         if (isDead) return;
         isPaused = !isPaused;
-        if (isPaused)
+
+        if (isPaused == true)
         {
-            pauseUI.SetActive(!pauseUI.activeSelf);
+            pauseUI.SetActive(true);
+            pauseButton.SetActive(false);
             Time.timeScale = 0;
+
         }
         else
         {
             pauseUI.SetActive(false);
+            pauseButton.SetActive(true);
             Time.timeScale = 1;
         }
     }
