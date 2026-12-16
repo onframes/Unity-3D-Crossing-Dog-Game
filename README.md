@@ -5,10 +5,6 @@
 ### Jouer en ligne
 La version navigateur (WebGL) est disponible directement sur itch.io : [onframes.itch.io](https://onframes.itch.io)
 
-### Note de version
-Il s'agit d'un prototype technique en cours de développement (sans menu ni habillage sonore définitif).
-
-
 ---
 
 ### 🎮 Gameplay & Contrôles
