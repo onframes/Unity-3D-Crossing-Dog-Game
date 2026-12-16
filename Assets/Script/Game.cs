@@ -77,13 +77,19 @@ public class Game : MonoBehaviour
     [SerializeField][Range(0f, 1f)] private float ambientVolume = 0.35f;
     [SerializeField] private AudioClip musicClip;
     [SerializeField][Range(0f, 1f)] private float musicVolume = 0.18f;
+    [SerializeField] private AudioClip stepCoinClip;
+    [SerializeField][Range(0f, 1f)] private float stepCoinVolume = 0.45f;
+    [SerializeField][Range(0f, 0.25f)] private float stepCoinPitchJitter = 0.06f;
     [SerializeField] private AudioClip vehicleImpactClip;
     [SerializeField][Range(0f, 1f)] private float vehicleImpactVolume = 0.85f;
+    [SerializeField] private AudioClip gameOverMusicClip;
+    [SerializeField][Range(0f, 1f)] private float gameOverMusicVolume = 0.55f;
     [SerializeField] private bool duckLoopsOnPauseOrGameOver = true;
 
     private AudioSource ambientSource;
     private AudioSource musicSource;
     private AudioSource sfxSource;
+    private AudioSource gameOverMusicSource;
 
     private Vector3 gridPos;
     private float hopTimer;
@@ -176,6 +182,11 @@ public class Game : MonoBehaviour
         sfxSource.playOnAwake = false;
         sfxSource.loop = false;
         sfxSource.spatialBlend = 0f;
+
+        gameOverMusicSource = gameObject.AddComponent<AudioSource>();
+        gameOverMusicSource.playOnAwake = false;
+        gameOverMusicSource.loop = false;
+        gameOverMusicSource.spatialBlend = 0f;
     }
 
     private void StartLoopingAudio()
@@ -198,6 +209,31 @@ public class Game : MonoBehaviour
             {
                 musicSource.Play();
             }
+        }
+    }
+
+    private void PlayStepCoinSound()
+    {
+        if (sfxSource == null || stepCoinClip == null) return;
+
+        float originalPitch = sfxSource.pitch;
+        sfxSource.pitch = 1f + Random.Range(-stepCoinPitchJitter, stepCoinPitchJitter);
+        sfxSource.PlayOneShot(stepCoinClip, stepCoinVolume);
+        sfxSource.pitch = originalPitch;
+    }
+
+    private void PlayGameOverOneShotMusic()
+    {
+        if (gameOverMusicSource == null || gameOverMusicClip == null) return;
+        gameOverMusicSource.Stop();
+        gameOverMusicSource.PlayOneShot(gameOverMusicClip, gameOverMusicVolume);
+    }
+
+    private void StopGameOverOneShotMusic()
+    {
+        if (gameOverMusicSource != null && gameOverMusicSource.isPlaying)
+        {
+            gameOverMusicSource.Stop();
         }
     }
 
@@ -309,6 +345,8 @@ public class Game : MonoBehaviour
         {
             targetRot = Quaternion.LookRotation(moveDir.normalized, Vector3.up);
         }
+
+        PlayStepCoinSound();
     }
 
     private void UpdateHopAndRotation()
@@ -814,6 +852,8 @@ public class Game : MonoBehaviour
         {
             sfxSource.PlayOneShot(vehicleImpactClip, vehicleImpactVolume);
         }
+
+        PlayGameOverOneShotMusic();
         UpdateAudioState(false);
 
         Time.timeScale = 0f;
@@ -824,6 +864,7 @@ public class Game : MonoBehaviour
 
     public void ExitGameover()
     {
+        StopGameOverOneShotMusic();
         ResetScore();
         minAllowedZ = start.z;
         nextStepTime = 0f;

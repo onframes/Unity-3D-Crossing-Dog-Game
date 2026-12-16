@@ -913,7 +913,7 @@ Transform:
   m_GameObject: {fileID: 1143698201}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -3, y: -0.249, z: -0.004397492}
+  m_LocalPosition: {x: -3, y: -0.249, z: 2.16}
   m_LocalScale: {x: 0.041565433, y: 0.10104816, z: 1.0536317}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2638,6 +2638,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 1427014649}
     - target: {fileID: 8807461300211567477, guid: a9a0f5a647534a743bcfe837086b52d8, type: 3}
+      propertyPath: ambientClip
+      value: 
+      objectReference: {fileID: 8300000, guid: 9fe93f800c8fdcb419d64b22b2de8d83, type: 3}
+    - target: {fileID: 8807461300211567477, guid: a9a0f5a647534a743bcfe837086b52d8, type: 3}
       propertyPath: highscoreUI
       value: 
       objectReference: {fileID: 1684162015}
@@ -2649,6 +2653,22 @@ PrefabInstance:
       propertyPath: backgroundUI
       value: 
       objectReference: {fileID: 1964020734}
+    - target: {fileID: 8807461300211567477, guid: a9a0f5a647534a743bcfe837086b52d8, type: 3}
+      propertyPath: stepCoinClip
+      value: 
+      objectReference: {fileID: 8300000, guid: 816c288232948934caa8d57e9baf550d, type: 3}
+    - target: {fileID: 8807461300211567477, guid: a9a0f5a647534a743bcfe837086b52d8, type: 3}
+      propertyPath: gameOverMusicClip
+      value: 
+      objectReference: {fileID: 8300000, guid: 80c75406d80a7e5459992e8f76798105, type: 3}
+    - target: {fileID: 8807461300211567477, guid: a9a0f5a647534a743bcfe837086b52d8, type: 3}
+      propertyPath: vehicleImpactClip
+      value: 
+      objectReference: {fileID: 8300000, guid: fda825c0e685444408d900c881b3c03f, type: 3}
+    - target: {fileID: 8807461300211567477, guid: a9a0f5a647534a743bcfe837086b52d8, type: 3}
+      propertyPath: gameOverImpactClip
+      value: 
+      objectReference: {fileID: 8300000, guid: d8c00c85b311f9a40ace00a87d6f0236, type: 3}
     - target: {fileID: 8807461300211567477, guid: a9a0f5a647534a743bcfe837086b52d8, type: 3}
       propertyPath: hiddenRestartButton
       value: 
@@ -2676,7 +2696,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2643829214499891629, guid: da76fa28dcf8e7a4fa4ca41e55106c1f, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -6.2873964
+      value: -8.621
       objectReference: {fileID: 0}
     - target: {fileID: 2643829214499891629, guid: da76fa28dcf8e7a4fa4ca41e55106c1f, type: 3}
       propertyPath: m_LocalRotation.w
